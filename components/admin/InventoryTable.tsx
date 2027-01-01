@@ -110,7 +110,7 @@ export function InventoryTable({
                 >
                   {selection && (
                     <td className="p-0">
-                      <label className="flex size-11 cursor-pointer items-center justify-center">
+                      <label className="flex size-11 items-center justify-center">
                         <input
                           type="checkbox"
                           aria-label={`Select ${row.title}`}
