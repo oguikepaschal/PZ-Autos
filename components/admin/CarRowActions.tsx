@@ -80,7 +80,7 @@ function VerifiedAction({ car }: { car: RowCar }) {
         <button
           type="button"
           disabled={pending}
-          onClick={() => run(() => markVerified(car.id))}
+          onClick={() => run(() => markVerified([car.id]))}
           className="inline-flex h-11 shrink-0 items-center rounded-full border border-hairline px-3.5 font-body text-sm font-semibold text-ink active:bg-fill disabled:opacity-60"
         >
           Mark verified
@@ -186,7 +186,7 @@ export function RestoreAction({ carId }: { carId: string }) {
       <button
         type="button"
         disabled={pending}
-        onClick={() => run(() => updateCarStatus(carId, 'available', undefined))}
+        onClick={() => run(() => updateCarStatus([carId], 'available', undefined))}
         className={cn(inlineLinkClass, 'text-xs disabled:opacity-60')}
       >
         Restore
@@ -251,6 +251,7 @@ export function DeleteCarAction({
         description="This removes the car, its photos and its tap history. This can't be undone."
         hint="To hide it but keep its history, use Withdraw."
         confirmLabel="Delete"
+        destructive
         pending={phase === 'deleting'}
         error={phase === 'error' ? "Couldn't delete this car. Try again." : null}
       />
@@ -281,7 +282,7 @@ function StatusActions({ car, hasPhoto, title, variant = 'inline', onDone }: Car
       key={status}
       type="button"
       disabled={pending}
-      onClick={() => run(() => updateCarStatus(car.id, status, undefined), onDone)}
+      onClick={() => run(() => updateCarStatus([car.id], status, undefined), onDone)}
       className={sheet ? sheetRowClass : inlineLinkClass}
     >
       {label}

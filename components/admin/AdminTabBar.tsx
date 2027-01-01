@@ -33,9 +33,11 @@ export function AdminTabBar() {
           the inset, so the last card is never under it. Renders on the same
           routes as the bar, so the form routes get no dead space. */}
       <div aria-hidden="true" className="h-[calc(104px+env(safe-area-inset-bottom))] md:hidden" />
+      {/* Gives way to the inventory's selection bar, which marks itself with
+          data-selecting. */}
       <nav
         aria-label="Admin"
-        className="fixed inset-x-0 bottom-[calc(26px+env(safe-area-inset-bottom))] z-40 flex items-center justify-center gap-3 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
+        className="group-has-[[data-selecting]]/admin:hidden fixed inset-x-0 bottom-[calc(26px+env(safe-area-inset-bottom))] z-40 flex items-center justify-center gap-3 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
       >
         <ul className="glass flex h-[62px] w-[262px] rounded-[31px] p-[5px]">
           {TABS.map(({ href, label, Icon, external }) => {
