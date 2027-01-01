@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { AlertCircle, Plus, X, Star } from 'lucide-react'
 import { uploadCarImage, PhotoProcessingError } from '@/lib/supabase/storage'
 import { removeCarImageFiles } from '@/app/admin/actions'
+import { cn } from '@/lib/utils'
 
 export interface PendingImage {
   storagePath: string
@@ -18,6 +19,10 @@ interface ImageUploaderProps {
   // it from the form; the edit form deletes its row and file on save.
   savedPaths: ReadonlySet<string>
   onChange: (images: PendingImage[]) => void
+  // Controls laid over the large cover photo.
+  coverOverlay?: React.ReactNode
+  // Below md the cover runs edge to edge and the rest of the section is inset.
+  bleed?: boolean
 }
 
 function processingMessage(positions: number[]): string {
@@ -28,7 +33,7 @@ function processingMessage(positions: number[]): string {
   return `Photos ${list} could not be processed. Try those photos again or export them as JPEG.`
 }
 
-export function ImageUploader({ folderId, images, savedPaths, onChange }: ImageUploaderProps) {
+export function ImageUploader({ folderId, images, savedPaths, onChange, coverOverlay, bleed }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -91,65 +96,98 @@ export function ImageUploader({ folderId, images, savedPaths, onChange }: ImageU
     onChange(images.map((img, i) => ({ ...img, isCover: i === index })))
   }
 
+  const coverIndex = Math.max(0, images.findIndex((img) => img.isCover))
+  const cover = images[coverIndex]
+  const coverShape = cn('relative aspect-[4/3] w-full lg:max-h-[48svh]', bleed ? 'md:rounded-2xl' : 'rounded-2xl')
+  const inset = bleed && 'px-4 md:px-0'
+
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between px-1">
-        <h2 className="font-body text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">Photos</h2>
-        {images.length > 0 && (
-          <span className="font-body text-[13px] text-text-muted">{images.length} selected</span>
-        )}
-      </div>
-      <ul className="grid grid-cols-3 gap-2">
-        {images.map((image, index) => (
-          <li key={image.storagePath} className="relative aspect-square overflow-hidden rounded-[14px] bg-fill">
+      <div className="relative">
+        {cover ? (
+          <div className={cn(coverShape, 'overflow-hidden bg-fill')}>
+            {/* Contained, never cropped: the whole car shows whatever the photo's shape. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={image.previewUrl} alt={`Photo ${index + 1}`} className="size-full object-cover" />
-            {/* Each 44px button is the hit area; the glass circle is the visual. */}
+            <img src={cover.previewUrl} alt="Cover photo" className="size-full object-contain" />
+            <span className="glass absolute bottom-4 left-4 rounded-full px-2.5 py-1 font-body text-xs font-semibold text-ink">
+              Cover
+            </span>
             <button
               type="button"
-              onClick={() => handleRemove(index)}
-              aria-label={`Remove photo ${index + 1}`}
-              className="absolute top-0 left-0 flex size-11 items-center justify-center"
+              onClick={() => handleRemove(coverIndex)}
+              aria-label="Remove cover photo"
+              className="glass absolute right-4 bottom-4 flex size-11 items-center justify-center rounded-full text-ink"
             >
-              <span className="glass flex size-7 items-center justify-center rounded-full text-ink">
-                <X size={14} strokeWidth={2.2} aria-hidden="true" />
-              </span>
+              <X size={18} strokeWidth={2.2} aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => handleSetCover(index)}
-              aria-pressed={image.isCover}
-              aria-label={image.isCover ? `Photo ${index + 1} is the cover` : `Set photo ${index + 1} as cover`}
-              className="absolute top-0 right-0 flex size-11 items-center justify-center"
-            >
-              <span className="glass flex size-7 items-center justify-center rounded-full">
-                <Star
-                  size={15}
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                  className={image.isCover ? 'fill-signal-red text-signal-red' : 'text-ink'}
-                />
-              </span>
-            </button>
-            {image.isCover && (
-              <span className="glass absolute bottom-2 left-2 rounded-full px-2 py-0.5 font-body text-xs font-semibold text-ink">
-                Cover
-              </span>
-            )}
-          </li>
-        ))}
-        <li>
+          </div>
+        ) : (
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-[14px] border-[1.5px] border-dashed border-ink-3 font-body text-[13px] font-semibold text-ink disabled:opacity-60"
+            className={cn(
+              coverShape,
+              'flex flex-col items-center justify-center gap-1 border-[1.5px] border-dashed border-ink-3 font-body text-[15px] font-semibold text-ink disabled:opacity-60'
+            )}
           >
-            <Plus size={22} strokeWidth={2} aria-hidden="true" />
-            {uploading ? 'Uploading…' : 'Add'}
+            <Plus size={28} strokeWidth={2} aria-hidden="true" />
+            {uploading ? 'Uploading…' : 'Add photos'}
           </button>
-        </li>
-      </ul>
+        )}
+        {coverOverlay}
+      </div>
+
+      {cover && (
+        <div className={cn('flex flex-col gap-2', inset)}>
+          <div className="flex items-center justify-between gap-3 pl-1">
+            <h2 className="font-body text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">
+              Photos · {images.length}
+            </h2>
+            {/* Up here so it stays in view however many photos there are. */}
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex h-11 items-center gap-1.5 rounded-full bg-fill px-4 font-body text-sm font-semibold text-ink disabled:opacity-60"
+            >
+              <Plus size={18} strokeWidth={2} aria-hidden="true" />
+              {uploading ? 'Uploading…' : 'Add photos'}
+            </button>
+          </div>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {images.map((image, index) =>
+              index === coverIndex ? null : (
+                <li key={image.storagePath} className="relative aspect-square overflow-hidden rounded-[14px] bg-fill">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={image.previewUrl} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+                  {/* Each 44px button is the hit area; the glass circle is the visual. */}
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(index)}
+                    aria-label={`Remove photo ${index + 1}`}
+                    className="absolute top-0 left-0 flex size-11 items-center justify-center"
+                  >
+                    <span className="glass flex size-7 items-center justify-center rounded-full text-ink">
+                      <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetCover(index)}
+                    aria-label={`Set photo ${index + 1} as cover`}
+                    className="absolute top-0 right-0 flex size-11 items-center justify-center"
+                  >
+                    <span className="glass flex size-7 items-center justify-center rounded-full">
+                      <Star size={15} strokeWidth={1.8} aria-hidden="true" className="text-ink" />
+                    </span>
+                  </button>
+                </li>
+              )
+            )}
+          </ul>
+        </div>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -159,12 +197,12 @@ export function ImageUploader({ folderId, images, savedPaths, onChange }: ImageU
         onChange={(e) => handleFiles(e.target.files)}
       />
       {error && (
-        <p role="alert" className="flex items-start gap-2 px-1 font-body text-[15px] font-semibold text-signal-red">
+        <p role="alert" className={cn('flex items-start gap-2 px-1 font-body text-[15px] font-semibold text-signal-red', bleed && 'mx-4 md:mx-0')}>
           <AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
           {error}
         </p>
       )}
-      <p className="px-1 font-body text-[13px] leading-snug text-text-muted">
+      <p className={cn('px-1 font-body text-[13px] leading-snug text-text-muted', bleed && 'mx-4 md:mx-0')}>
         Tap a star to choose the cover. Photos are compressed and location data is removed on upload.
       </p>
     </section>

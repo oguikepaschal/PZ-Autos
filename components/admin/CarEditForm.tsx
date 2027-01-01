@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Camera, Car as CarIcon, ChevronLeft, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ExternalLink } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ImageUploader, type PendingImage } from './ImageUploader'
 import { useDiscardUnsavedPhotos } from './useDiscardUnsavedPhotos'
@@ -15,12 +14,16 @@ import { ConstrainedSelect } from './ConstrainedSelect'
 import { CarRowActions, FeaturedSwitch, PositionArrows } from './CarRowActions'
 import {
   BottomBar,
+  FormAside,
   FormError,
   Row,
   RowGroup,
   SelectRow,
   StackedRow,
   bottomBarSpace,
+  formClass,
+  formColumnsClass,
+  formFieldsClass,
   primaryButtonClass,
   rowClass,
   rowControlClass,
@@ -81,7 +84,6 @@ export function CarEditForm({
   const [supplierId, setSupplierId] = useState(car.supplier_id)
   const [customSupplierName, setCustomSupplierName] = useState('')
   const [status, setStatus] = useState(car.status)
-  const [showPhotos, setShowPhotos] = useState(false)
   const [archiveReason, setArchiveReason] = useState(car.archive_reason ?? '')
 
   const [make, setMake] = useState(car.make)
@@ -260,7 +262,6 @@ export function CarEditForm({
   const meta = [formatMileage(car.mileage_km), toDisplayCase(car.transmission), toDisplayCase(car.fuel_type)]
     .filter(Boolean)
     .join(' · ')
-  const cover = images.find((img) => img.isCover) ?? images[0]
   // The public view lists available, reserved and sold cars.
   const isPublic = ['available', 'reserved', 'sold'].includes(car.status)
   const rowCar = {
@@ -272,66 +273,51 @@ export function CarEditForm({
   const sectionTitleClass = 'px-1 font-body text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted'
 
   return (
-    <form onSubmit={handleSubmit} data-lock-overscroll className="md:max-w-2xl">
-      <div className={`flex flex-col gap-[22px] ${bottomBarSpace}`}>
-        <div className="relative">
-          <div className="relative aspect-[4/3] w-full overflow-hidden bg-fill md:rounded-2xl">
-            {cover ? (
-              <Image
-                src={cover.previewUrl}
-                unoptimized
-                alt={`${title}, cover photo`}
-                fill
-                priority
-                sizes="(min-width: 768px) 672px, 100vw"
-                className="object-cover"
-              />
-            ) : (
-              <span className="absolute inset-0 flex items-center justify-center text-text-muted">
-                <CarIcon size={56} strokeWidth={1.2} aria-hidden="true" />
-              </span>
-            )}
-          </div>
-          {/* Fixed on phones so they stay reachable while the form scrolls. */}
-          <div className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+8px)] z-40 flex justify-between md:absolute md:top-4">
-            <Link
-              href="/admin"
-              aria-label="Back to inventory"
-              className="glass flex size-11 items-center justify-center rounded-full text-ink"
-            >
-              <ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
-            </Link>
-            {isPublic && (
-              <a
-                href={`/cars/${car.slug}`}
-                target="_blank"
-                rel="noopener"
-                aria-label="View public listing"
-                className="glass flex size-11 items-center justify-center rounded-full text-ink"
-              >
-                <ExternalLink size={19} strokeWidth={1.9} aria-hidden="true" />
-              </a>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowPhotos((open) => !open)}
-            aria-expanded={showPhotos}
-            aria-controls="edit-photos"
-            className="glass absolute right-4 bottom-4 flex h-11 items-center gap-1.5 rounded-full px-3.5 font-body text-sm font-semibold text-ink"
-          >
-            <Camera size={16} strokeWidth={1.8} aria-hidden="true" />
-            {showPhotos ? 'Done' : 'Edit photos'}
-          </button>
-        </div>
+    <form onSubmit={handleSubmit} data-lock-overscroll className={formClass}>
+      <div className={`${formColumnsClass} ${bottomBarSpace}`}>
+        <FormAside
+          error={error}
+          actions={
+            <BottomBar>
+              <button type="submit" disabled={saving} className={`${primaryButtonClass} flex-1`}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </BottomBar>
+          }
+        >
+          <ImageUploader
+            folderId={`car-${car.id}`}
+            images={images}
+            savedPaths={savedPaths}
+            onChange={setImages}
+            bleed
+            coverOverlay={
+              // Fixed on phones so they stay reachable while the form scrolls.
+              <div className="fixed inset-x-4 top-[calc(env(safe-area-inset-top)+8px)] z-40 flex justify-between md:absolute md:top-4">
+                <Link
+                  href="/admin"
+                  aria-label="Back to inventory"
+                  className="glass flex size-11 items-center justify-center rounded-full text-ink"
+                >
+                  <ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
+                </Link>
+                {isPublic && (
+                  <a
+                    href={`/cars/${car.slug}`}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label="View public listing"
+                    className="glass flex size-11 items-center justify-center rounded-full text-ink"
+                  >
+                    <ExternalLink size={19} strokeWidth={1.9} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            }
+          />
+        </FormAside>
 
-        <div className="flex flex-col gap-[22px] px-4 md:px-0">
-          {showPhotos && (
-            <div id="edit-photos">
-              <ImageUploader folderId={`car-${car.id}`} images={images} savedPaths={savedPaths} onChange={setImages} />
-            </div>
-          )}
-
+        <div className={`${formFieldsClass} px-4 md:px-0`}>
           <div className="flex flex-col gap-1">
             <h1 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-display">{title}</h1>
             <p className="font-display text-xl font-bold tracking-[-0.01em] tabular-nums">
@@ -608,15 +594,11 @@ export function CarEditForm({
             </StackedRow>
           </RowGroup>
 
-          <FormError message={error} />
+          <div className="lg:hidden">
+            <FormError message={error} />
+          </div>
         </div>
       </div>
-
-      <BottomBar>
-        <button type="submit" disabled={saving} className={`${primaryButtonClass} flex-1`}>
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
-      </BottomBar>
     </form>
   )
 }

@@ -90,7 +90,7 @@ Every input is 16px or larger so iOS never zooms on focus.
 
 ## Layout
 
-Public pages align to one container, the `container-page` utility in `app/globals.css` (1200px max, 20px gutters, 32px from 768px up). Below md, admin screens draw their own top (a large title, a glass bar, or a full-bleed photo) and the always-dark header returns from md up. Every tap target is at least 44px.
+Public pages align to one container, the `container-page` utility in `app/globals.css` (1200px max, 20px gutters, 32px from 768px up). Below md, admin screens draw their own top (a large title, a glass bar, or a full-bleed photo) and the always-dark header returns from md up. The add and edit car forms are one centred column, and from lg two: a large uncropped cover with the other photos and the submit buttons on the left, the fields on the right. Every tap target is at least 44px.
 
 ## Elevation & Depth
 

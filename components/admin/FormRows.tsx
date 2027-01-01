@@ -91,11 +91,43 @@ export function FormError({ message }: { message: string | null }) {
   )
 }
 
-// The floating glass bar that holds a form's submit buttons.
+// The form's submit buttons: a floating glass bar below lg, and from lg the
+// foot of the photo column.
 export function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-4 bottom-[calc(26px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-2xl gap-2 rounded-[34px] p-1.5 glass md:inset-x-8">
+    <div className="flex gap-2 max-lg:glass max-lg:fixed max-lg:inset-x-4 max-lg:bottom-[calc(26px+env(safe-area-inset-bottom))] max-lg:z-40 max-lg:mx-auto max-lg:max-w-2xl max-lg:rounded-[34px] max-lg:p-1.5 md:max-lg:inset-x-8">
       {children}
+    </div>
+  )
+}
+
+// The add and edit forms are one centred column, and from lg two: photos and
+// the submit buttons on the left, fields on the right.
+export const formClass = 'mx-auto md:max-w-2xl lg:max-w-none'
+export const formColumnsClass = 'flex flex-col gap-[22px] lg:grid lg:grid-cols-5 lg:items-start lg:gap-8'
+export const formFieldsClass = 'flex flex-col gap-[22px] lg:col-span-3'
+
+// The left column stays on screen while the fields scroll. Its photos scroll
+// on their own when they are taller than the window, so the buttons never
+// leave it. A save error shows here from lg, beside the button that caused it.
+export function FormAside({
+  children,
+  error,
+  actions,
+}: {
+  children: React.ReactNode
+  error: string | null
+  actions: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-[22px] lg:sticky lg:top-24 lg:col-span-2 lg:max-h-[calc(100svh-7rem)]">
+      <div className="flex flex-col gap-[22px] lg:-m-1 lg:min-h-0 lg:overflow-y-auto lg:p-1">{children}</div>
+      {error && (
+        <div className="hidden lg:block">
+          <FormError message={error} />
+        </div>
+      )}
+      {actions}
     </div>
   )
 }
@@ -106,4 +138,4 @@ export const secondaryButtonClass =
   'h-[52px] flex-1 rounded-[26px] bg-fill font-body text-base font-semibold text-ink transition-transform active:scale-[0.97] disabled:opacity-60'
 
 // Room for the bottom bar (52px button + 12px padding + 26px lift) and a gap.
-export const bottomBarSpace = 'pb-[calc(116px+env(safe-area-inset-bottom))]'
+export const bottomBarSpace = 'pb-[calc(116px+env(safe-area-inset-bottom))] lg:pb-0'
