@@ -30,7 +30,6 @@ export type Drivetrain = (typeof DRIVETRAINS)[number]
 // via migration 20260902000006) rather than sitting alongside it.
 export const ENGINE_LAYOUTS = ['I3', 'I4', 'I5', 'I6', 'V6', 'V8', 'V10', 'V12', 'Electric'] as const
 export type EngineLayout = (typeof ENGINE_LAYOUTS)[number]
-export const DEFAULT_ENGINE_LAYOUT: EngineLayout = 'V6'
 
 export const BODY_TYPES = ['Sedan', 'SUV', 'Coupe', 'Hatchback', 'Truck', 'Bus'] as const
 export type BodyType = (typeof BODY_TYPES)[number]
@@ -49,6 +48,18 @@ export const NIGERIAN_STATES = [
   'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa',
   'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba',
   'Yobe', 'Zamfara',
+] as const
+export const DEFAULT_STATE: (typeof NIGERIAN_STATES)[number] = 'Lagos'
+
+// The only key features the photo scan may fill in, worded as they appear on
+// listings and limited to equipment a photo can show. The form's field stays
+// free text, so anything else can still be typed.
+export const PHOTO_KEY_FEATURES = [
+  'Thumbstart', 'Keyless entry', 'Reverse camera', '360 camera', 'Leather seats', 'Sunroof', 'Panoramic roof',
+  '3-row seats', 'Power seats', 'Heated seats', 'Ventilated seats', 'Touchscreen', 'Digital dashboard', 'HUD',
+  'Navigation', 'Apple CarPlay', 'Android Auto', 'Bluetooth', 'AUX', 'Wireless charging', 'Ambient light',
+  'Rear screens', 'Rear AC', 'Cruise control', 'Blind spot monitor', 'Parking sensors', 'Paddle shifters',
+  'Power tailgate', 'Roof rails', 'Fog lights',
 ] as const
 
 // Starter list of common Nigerian-market makes/models — not exhaustive.
