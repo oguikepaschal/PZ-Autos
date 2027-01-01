@@ -1,13 +1,21 @@
 import Link from 'next/link'
 import { ListChecks } from 'lucide-react'
 import { CarRowActions } from '@/components/admin/CarRowActions'
-import { SelectAllCheckbox, type InventoryLayoutProps } from '@/components/admin/InventoryList'
+import {
+  FilterChips,
+  SearchField,
+  SelectAllCheckbox,
+  type InventoryLayoutProps,
+} from '@/components/admin/InventoryList'
 import { formatNGN } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 
-// The inventory from md up. Select mode adds a checkbox column.
+// The inventory from md up: search and filters in a row that stays under the
+// header, then the table. Select mode adds a checkbox column.
 export function InventoryTable({
   rows,
+  visible,
+  search,
   featuredCount,
   summary,
   notice,
@@ -44,20 +52,30 @@ export function InventoryTable({
 
       {notice && <div className="mb-4">{notice}</div>}
 
+      <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-30 -mt-3 mb-1 flex flex-wrap items-center gap-3 bg-bg-base py-3">
+        <SearchField search={search} className="max-w-96 min-w-56 flex-1 rounded-full px-4" />
+        <FilterChips search={search} />
+        <p role="status" className="ml-auto font-body text-sm text-text-muted tabular-nums">
+          {visible.length < rows.length && `${visible.length} of ${rows.length} cars`}
+        </p>
+      </div>
+
       <div className="rounded-xl bg-surface overflow-x-auto">
         <table className="w-full text-left">
           <thead className="bg-fill">
             <tr>
               {selection && (
                 <th className="p-0">
-                  <label className="flex size-11 items-center justify-center">
-                    <SelectAllCheckbox
-                      ids={rows.map((row) => row.car.id)}
-                      selection={selection}
-                      aria-label="Select all cars"
-                      className="size-5"
-                    />
-                  </label>
+                  {visible.length > 0 && (
+                    <label className="flex size-11 items-center justify-center">
+                      <SelectAllCheckbox
+                        ids={visible.map((row) => row.car.id)}
+                        selection={selection}
+                        aria-label="Select all shown"
+                        className="size-5"
+                      />
+                    </label>
+                  )}
                 </th>
               )}
               {['Car', 'Supplier', 'Status', 'Price', 'Card taps', 'Verified', 'Featured'].map((heading) => (
@@ -72,7 +90,7 @@ export function InventoryTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
-            {rows.map((row) => {
+            {visible.map((row) => {
               const actionProps = {
                 car: row.car,
                 hasPhoto: row.hasPhoto,
@@ -120,10 +138,10 @@ export function InventoryTable({
                 </tr>
               )
             })}
-            {rows.length === 0 && (
+            {visible.length === 0 && (
               <tr>
                 <td colSpan={selection ? 9 : 8} className="px-4 py-8 text-center font-body text-text-muted">
-                  {emptyMessage}
+                  {rows.length === 0 ? emptyMessage : 'No cars match.'}
                 </td>
               </tr>
             )}
