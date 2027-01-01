@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef } from 'react'
+import { cn } from '@/lib/utils'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -11,6 +12,8 @@ interface ConfirmDialogProps {
   description: string
   hint?: string
   confirmLabel: string
+  // Red confirm button, for something that can't be undone.
+  destructive?: boolean
   pending?: boolean
   error?: string | null
 }
@@ -26,6 +29,7 @@ export function ConfirmDialog({
   description,
   hint,
   confirmLabel,
+  destructive = false,
   pending = false,
   error,
 }: ConfirmDialogProps) {
@@ -89,7 +93,10 @@ export function ConfirmDialog({
           type="button"
           onClick={onConfirm}
           disabled={pending}
-          className="min-h-12 flex-1 rounded-[14px] bg-signal-red font-body text-[17px] font-semibold text-white active:opacity-80 disabled:opacity-60"
+          className={cn(
+            'min-h-12 flex-1 rounded-[14px] font-body text-[17px] font-semibold active:opacity-80 disabled:opacity-60',
+            destructive ? 'bg-signal-red text-white' : 'bg-ink text-ink-inverse'
+          )}
         >
           {pending ? 'Deleting…' : confirmLabel}
         </button>

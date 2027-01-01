@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 // full-bleed photo), so the shell adds no header and no padding there.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-svh bg-bg-base text-ink">
+    <div className="group/admin min-h-svh bg-bg-base text-ink">
       <header className="sticky top-0 z-40 hidden bg-surface-dark pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:block">
         <div className="mx-auto max-w-[1280px] px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-8">

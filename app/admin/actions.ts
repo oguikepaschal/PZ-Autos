@@ -72,19 +72,22 @@ export async function moveFeaturedDown(carId: string): Promise<ActionResult> {
   return swapFeatured(carId, 'down')
 }
 
-export async function markVerified(carId: string): Promise<ActionResult> {
+// Takes a list so the row buttons and the inventory's select mode share one
+// path. A single UPDATE, so either every car changes or none does.
+export async function markVerified(carIds: string[]): Promise<ActionResult> {
   const supabase = await createClient()
   const { error } = await supabase
     .from('cars')
     .update({ last_verified_at: new Date().toISOString() })
-    .eq('id', carId)
+    .in('id', carIds)
   if (error) return failed('markVerified', error)
   revalidatePath('/admin')
   return { ok: true }
 }
 
+// One or many cars in a single UPDATE, like markVerified.
 export async function updateCarStatus(
-  carId: string,
+  carIds: string[],
   status: 'draft' | 'available' | 'reserved' | 'sold' | 'withdrawn',
   archiveReason?: string
 ): Promise<ActionResult> {
@@ -95,7 +98,7 @@ export async function updateCarStatus(
       status,
       archive_reason: status === 'sold' || status === 'withdrawn' ? (archiveReason ?? null) : null,
     })
-    .eq('id', carId)
+    .in('id', carIds)
   if (error) return failed('updateCarStatus', error)
   revalidatePath('/admin')
   revalidatePath('/admin/archive')
