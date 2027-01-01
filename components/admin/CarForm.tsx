@@ -10,12 +10,16 @@ import { MakeModelFields } from './MakeModelFields'
 import { ConstrainedSelect } from './ConstrainedSelect'
 import {
   BottomBar,
+  FormAside,
   FormError,
   Row,
   RowGroup,
   SelectRow,
   StackedRow,
   bottomBarSpace,
+  formClass,
+  formColumnsClass,
+  formFieldsClass,
   primaryButtonClass,
   rowControlClass,
   rowSelectClass,
@@ -348,7 +352,7 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} data-lock-overscroll className="md:max-w-2xl">
+    <form onSubmit={handleSubmit} data-lock-overscroll className={formClass}>
       {/* Phone: a glass top bar. From md up the admin header is the top. */}
       <header className="glass fixed inset-x-0 top-0 z-40 rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)] md:hidden">
         <div className="flex h-[52px] items-center justify-between px-4">
@@ -361,176 +365,185 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
       </header>
 
       <div
-        className={`flex flex-col gap-[22px] px-4 pt-[calc(env(safe-area-inset-top)+68px)] md:px-0 md:pt-0 ${bottomBarSpace}`}
+        className={`${formColumnsClass} px-4 pt-[calc(env(safe-area-inset-top)+68px)] md:px-0 md:pt-0 ${bottomBarSpace}`}
       >
-        <h1 className="hidden font-display text-2xl font-extrabold tracking-display text-ink md:block">Add a car</h1>
+        <FormAside
+          error={error}
+          actions={
+            <BottomBar>
+              <button type="submit" value="draft" disabled={submitting} className={secondaryButtonClass}>
+                {submitIntent === 'draft' ? 'Saving…' : 'Save draft'}
+              </button>
+              <button type="submit" value="available" disabled={submitting} className={primaryButtonClass}>
+                {submitIntent === 'available' ? 'Posting…' : 'Post car'}
+              </button>
+            </BottomBar>
+          }
+        >
+          <h1 className="hidden font-display text-2xl font-extrabold tracking-display text-ink md:block">Add a car</h1>
 
-        <ImageUploader folderId={folderId} images={images} savedPaths={NO_SAVED_PATHS} onChange={setImages} />
+          <ImageUploader folderId={folderId} images={images} savedPaths={NO_SAVED_PATHS} onChange={setImages} />
 
-        <p role="status" className="px-1 font-body text-[15px] text-text-muted empty:hidden">
-          {scanStatus && SCAN_MESSAGES[scanStatus]}
-        </p>
+          <p role="status" className="px-1 font-body text-[15px] text-text-muted empty:hidden">
+            {scanStatus && SCAN_MESSAGES[scanStatus]}
+          </p>
+        </FormAside>
 
-        <RowGroup title="Car">
-          <MakeModelFields
-            make={make}
-            model={model}
-            variant={variant}
-            trim={trim}
-            onMakeChange={setMake}
-            onModelChange={setModel}
-            onVariantChange={setVariant}
-            onTrimChange={setTrim}
-          />
-          <SelectRow label="Year">
-            <select name="year" value={year} onChange={(e) => setYear(e.target.value)} required className={rowSelectClass}>
-              <option value="">Select</option>
-              {YEAR_OPTIONS.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </SelectRow>
-        </RowGroup>
-
-        <RowGroup title="Price">
-          <Row label="Asking price">
-            <input
-              name="asking_price_ngn"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              required
-              placeholder="₦ amount"
-              className={rowControlClass}
+        <div className={formFieldsClass}>
+          <RowGroup title="Car">
+            <MakeModelFields
+              make={make}
+              model={model}
+              variant={variant}
+              trim={trim}
+              onMakeChange={setMake}
+              onModelChange={setModel}
+              onVariantChange={setVariant}
+              onTrimChange={setTrim}
             />
-          </Row>
-        </RowGroup>
+            <SelectRow label="Year">
+              <select name="year" value={year} onChange={(e) => setYear(e.target.value)} required className={rowSelectClass}>
+                <option value="">Select</option>
+                {YEAR_OPTIONS.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </SelectRow>
+          </RowGroup>
 
-        <RowGroup title="Specs">
-          <SelectRow label="Body type">
-            <ConstrainedSelect name="body_type" options={BODY_TYPES} value={bodyType} onChange={setBodyType} placeholder="Select" />
-          </SelectRow>
-          <SelectRow label="Condition">
-            <ConstrainedSelect name="condition" options={CONDITIONS} value={condition} onChange={setCondition} placeholder="Select" />
-          </SelectRow>
-          <SelectRow label="Transmission">
-            <ConstrainedSelect
-              name="transmission"
-              options={TRANSMISSIONS}
-              value={transmission}
-              onChange={setTransmission}
-              placeholder="Select"
-            />
-          </SelectRow>
-          <SelectRow label="Fuel type">
-            <ConstrainedSelect name="fuel_type" options={FUEL_TYPES} value={fuelType} onChange={setFuelType} placeholder="Select" />
-          </SelectRow>
-          <Row label="Mileage">
-            <input
-              name="mileage_km"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="km"
-              value={mileage}
-              onChange={(e) => setMileage(e.target.value)}
-              className={rowControlClass}
-            />
-          </Row>
-          <Row label="Exterior">
-            <input
-              name="exterior_colour"
-              placeholder="Colour"
-              value={exteriorColour}
-              onChange={(e) => setExteriorColour(e.target.value)}
-              className={rowControlClass}
-            />
-          </Row>
-          <Row label="Interior">
-            <input
-              name="interior_colour"
-              placeholder="Colour"
-              value={interiorColour}
-              onChange={(e) => setInteriorColour(e.target.value)}
-              className={rowControlClass}
-            />
-          </Row>
-          <SelectRow label="Drivetrain">
-            <ConstrainedSelect name="drivetrain" options={DRIVETRAINS} value={drivetrain} onChange={setDrivetrain} placeholder="Select" />
-          </SelectRow>
-          <SelectRow label="Engine layout">
-            <ConstrainedSelect
-              name="engine_layout"
-              options={ENGINE_LAYOUTS}
-              value={engineLayout}
-              onChange={setEngineLayout}
-              placeholder="Select"
-            />
-          </SelectRow>
-        </RowGroup>
+          <RowGroup title="Price">
+            <Row label="Asking price">
+              <input
+                name="asking_price_ngn"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                required
+                placeholder="₦ amount"
+                className={rowControlClass}
+              />
+            </Row>
+          </RowGroup>
 
-        <RowGroup title="Location">
-          <SelectRow label="State">
-            <ConstrainedSelect name="state" options={NIGERIAN_STATES} value={state} onChange={setState} placeholder="Select state" />
-          </SelectRow>
-          <Row label="Area">
-            <input name="location_area" placeholder="LGA, never a street" className={rowControlClass} />
-          </Row>
-        </RowGroup>
+          <RowGroup title="Specs">
+            <SelectRow label="Body type">
+              <ConstrainedSelect name="body_type" options={BODY_TYPES} value={bodyType} onChange={setBodyType} placeholder="Select" />
+            </SelectRow>
+            <SelectRow label="Condition">
+              <ConstrainedSelect name="condition" options={CONDITIONS} value={condition} onChange={setCondition} placeholder="Select" />
+            </SelectRow>
+            <SelectRow label="Transmission">
+              <ConstrainedSelect
+                name="transmission"
+                options={TRANSMISSIONS}
+                value={transmission}
+                onChange={setTransmission}
+                placeholder="Select"
+              />
+            </SelectRow>
+            <SelectRow label="Fuel type">
+              <ConstrainedSelect name="fuel_type" options={FUEL_TYPES} value={fuelType} onChange={setFuelType} placeholder="Select" />
+            </SelectRow>
+            <Row label="Mileage">
+              <input
+                name="mileage_km"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="km"
+                value={mileage}
+                onChange={(e) => setMileage(e.target.value)}
+                className={rowControlClass}
+              />
+            </Row>
+            <Row label="Exterior">
+              <input
+                name="exterior_colour"
+                placeholder="Colour"
+                value={exteriorColour}
+                onChange={(e) => setExteriorColour(e.target.value)}
+                className={rowControlClass}
+              />
+            </Row>
+            <Row label="Interior">
+              <input
+                name="interior_colour"
+                placeholder="Colour"
+                value={interiorColour}
+                onChange={(e) => setInteriorColour(e.target.value)}
+                className={rowControlClass}
+              />
+            </Row>
+            <SelectRow label="Drivetrain">
+              <ConstrainedSelect name="drivetrain" options={DRIVETRAINS} value={drivetrain} onChange={setDrivetrain} placeholder="Select" />
+            </SelectRow>
+            <SelectRow label="Engine layout">
+              <ConstrainedSelect
+                name="engine_layout"
+                options={ENGINE_LAYOUTS}
+                value={engineLayout}
+                onChange={setEngineLayout}
+                placeholder="Select"
+              />
+            </SelectRow>
+          </RowGroup>
 
-        <RowGroup title="Description" footer="Equipment only. Drivetrain, colour, mileage and trim have their own fields above. 4MATIC, xDrive and quattro are AWD.">
-          <StackedRow label="Key features">
-            <input
-              name="key_features"
-              value={keyFeatures}
-              onChange={(e) => setKeyFeatures(e.target.value)}
-              placeholder="Reverse camera, Leather seats, Sunroof"
-              className={stackedControlClass}
+          <RowGroup title="Location">
+            <SelectRow label="State">
+              <ConstrainedSelect name="state" options={NIGERIAN_STATES} value={state} onChange={setState} placeholder="Select state" />
+            </SelectRow>
+            <Row label="Area">
+              <input name="location_area" placeholder="LGA, never a street" className={rowControlClass} />
+            </Row>
+          </RowGroup>
+
+          <RowGroup title="Description" footer="Equipment only. Drivetrain, colour, mileage and trim have their own fields above. 4MATIC, xDrive and quattro are AWD.">
+            <StackedRow label="Key features">
+              <input
+                name="key_features"
+                value={keyFeatures}
+                onChange={(e) => setKeyFeatures(e.target.value)}
+                placeholder="Reverse camera, Leather seats, Sunroof"
+                className={stackedControlClass}
+              />
+            </StackedRow>
+            <StackedRow label="Description">
+              <textarea
+                name="description"
+                rows={4}
+                placeholder="Clean, accident-free unit. Full service history, new tyres and cold AC. Duty fully paid."
+                className={stackedControlClass}
+              />
+            </StackedRow>
+          </RowGroup>
+
+          <RowGroup title="Only you see this" locked footer="Supplier and cost price never appear on the public site.">
+            <SupplierPicker
+              suppliers={suppliers}
+              value={supplierId}
+              onChange={setSupplierId}
+              onSupplierCreated={(s) => setSuppliers((prev) => [...prev, s])}
+              customName={customSupplierName}
+              onCustomNameChange={setCustomSupplierName}
             />
-          </StackedRow>
-          <StackedRow label="Description">
-            <textarea
-              name="description"
-              rows={4}
-              placeholder="Clean, accident-free unit. Full service history, new tyres and cold AC. Duty fully paid."
-              className={stackedControlClass}
-            />
-          </StackedRow>
-        </RowGroup>
+            <Row label="Cost price">
+              <input name="cost_price_ngn" type="number" inputMode="numeric" min={0} placeholder="₦ amount" className={rowControlClass} />
+            </Row>
+            <Row label="Plate">
+              <input name="registration_plate" autoCapitalize="characters" autoCorrect="off" placeholder="Optional" className={rowControlClass} />
+            </Row>
+            <StackedRow label="Acquisition notes">
+              <textarea name="acquisition_notes" rows={2} className={stackedControlClass} />
+            </StackedRow>
+          </RowGroup>
 
-        <RowGroup title="Only you see this" locked footer="Supplier and cost price never appear on the public site.">
-          <SupplierPicker
-            suppliers={suppliers}
-            value={supplierId}
-            onChange={setSupplierId}
-            onSupplierCreated={(s) => setSuppliers((prev) => [...prev, s])}
-            customName={customSupplierName}
-            onCustomNameChange={setCustomSupplierName}
-          />
-          <Row label="Cost price">
-            <input name="cost_price_ngn" type="number" inputMode="numeric" min={0} placeholder="₦ amount" className={rowControlClass} />
-          </Row>
-          <Row label="Plate">
-            <input name="registration_plate" autoCapitalize="characters" autoCorrect="off" placeholder="Optional" className={rowControlClass} />
-          </Row>
-          <StackedRow label="Acquisition notes">
-            <textarea name="acquisition_notes" rows={2} className={stackedControlClass} />
-          </StackedRow>
-        </RowGroup>
-
-        <FormError message={error} />
+          <div className="lg:hidden">
+            <FormError message={error} />
+          </div>
+        </div>
       </div>
-
-      <BottomBar>
-        <button type="submit" value="draft" disabled={submitting} className={secondaryButtonClass}>
-          {submitIntent === 'draft' ? 'Saving…' : 'Save draft'}
-        </button>
-        <button type="submit" value="available" disabled={submitting} className={primaryButtonClass}>
-          {submitIntent === 'available' ? 'Posting…' : 'Post car'}
-        </button>
-      </BottomBar>
     </form>
   )
 }
