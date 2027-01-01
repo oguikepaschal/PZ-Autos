@@ -8,7 +8,6 @@ import { ImageUploader, type PendingImage } from './ImageUploader'
 import { useDiscardUnsavedPhotos } from './useDiscardUnsavedPhotos'
 import { MakeModelFields } from './MakeModelFields'
 import { ConstrainedSelect } from './ConstrainedSelect'
-import { SuggestionChip } from './SuggestionChip'
 import {
   BottomBar,
   FormError,
@@ -30,8 +29,8 @@ import {
   BODY_TYPES,
   CONDITIONS,
   DEFAULT_CONDITION,
-  DEFAULT_ENGINE_LAYOUT,
   DEFAULT_FUEL_TYPE,
+  DEFAULT_STATE,
   DEFAULT_TRANSMISSION,
   DRIVETRAINS,
   ENGINE_LAYOUTS,
@@ -53,8 +52,8 @@ const YEAR_OPTIONS = getYearOptions()
 const NO_SAVED_PATHS: ReadonlySet<string> = new Set()
 
 // Long enough that typing "Corolla" one letter at a time fires one request
-// rather than seven, short enough that the chip lands while the admin is still
-// looking at the field.
+// rather than seven, short enough that the specs land while the admin is still
+// looking at the form.
 const SUGGEST_DEBOUNCE_MS = 500
 
 const SCAN_MESSAGES = {
@@ -63,19 +62,15 @@ const SCAN_MESSAGES = {
   failed: 'Could not read the car from these photos. Fill in the details below.',
 }
 
-interface SpecSuggestions {
-  body_type?: string | null
-  drivetrain?: string | null
-  engine_layout?: string | null
-}
+const NO_SPECS = { body_type: '', drivetrain: '', engine_layout: '' }
 
 // The route's response schema already confines it to these lists, so this is a
 // second line rather than the first: it exists so a schema drift, a stale
 // deployment, or a hand-crafted response can never put a value on screen that
 // the select couldn't hold. Same rule the form applies everywhere else — an
 // enum field takes a value only if it is exactly one of its options.
-function suggestionInOptions(options: readonly string[], value: unknown): string | null {
-  return typeof value === 'string' && options.includes(value) ? value : null
+function specInOptions(options: readonly string[], value: unknown): string {
+  return typeof value === 'string' && options.includes(value) ? value : ''
 }
 
 export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
@@ -98,17 +93,17 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
   const [transmission, setTransmission] = useState<string>(DEFAULT_TRANSMISSION)
   const [fuelType, setFuelType] = useState<string>(DEFAULT_FUEL_TYPE)
   const [drivetrain, setDrivetrain] = useState('')
-  const [engineLayout, setEngineLayout] = useState<string>(DEFAULT_ENGINE_LAYOUT)
+  const [engineLayout, setEngineLayout] = useState('')
   const [condition, setCondition] = useState<string>(DEFAULT_CONDITION)
-  const [state, setState] = useState('')
+  const [state, setState] = useState<string>(DEFAULT_STATE)
   // Controlled so the photo scan can write into them. Empty submits as null.
   const [mileage, setMileage] = useState('')
   const [exteriorColour, setExteriorColour] = useState('')
   const [interiorColour, setInteriorColour] = useState('')
+  const [keyFeatures, setKeyFeatures] = useState('')
   // Which bottom-bar button is saving, for its label.
   const [submitIntent, setSubmitIntent] = useState<'draft' | 'available' | null>(null)
 
-  const [specSuggestions, setSpecSuggestions] = useState<SpecSuggestions>({})
   const [scanStatus, setScanStatus] = useState<keyof typeof SCAN_MESSAGES | null>(null)
 
   // Keyed on the paths rather than the `images` array, so choosing a cover
@@ -122,21 +117,32 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
     typedCar.current = { make, model }
   }, [make, model])
 
-  // Asks for likely specs once Make, Model and Year are all present. Nothing
-  // here writes to a field — it only populates the chips, so an in-flight or
-  // failed request is invisible to an admin filling the form by hand. The
-  // abort is what guarantees that: a response for "Camry" can never land after
-  // the admin has moved on to "Corolla".
+  // The specs the lookup last filled in. A field still holding its value is
+  // the lookup's to update; anything else was chosen by the admin or read from
+  // the photos, and is left alone.
+  const lookedUpSpecs = useRef(NO_SPECS)
+
+  // Looks up likely specs once Make, Model and Year are all present and fills
+  // them in. Correcting the car runs it again. The abort guarantees a response
+  // for "Camry" can never land after the admin has moved on to "Corolla".
   useEffect(() => {
     const trimmedMake = make.trim()
     const trimmedModel = model.trim()
     const controller = new AbortController()
 
+    function applySpecs(next: typeof NO_SPECS) {
+      const previous = lookedUpSpecs.current
+      lookedUpSpecs.current = next
+      setBodyType((current) => (!current || current === previous.body_type ? next.body_type : current))
+      setDrivetrain((current) => (!current || current === previous.drivetrain ? next.drivetrain : current))
+      setEngineLayout((current) => (!current || current === previous.engine_layout ? next.engine_layout : current))
+    }
+
     const timer = setTimeout(async () => {
-      // Emptying one of the three trigger fields retracts the chips rather
-      // than leaving stale ones pointing at a car that is no longer described.
+      // An incomplete car, or a failed lookup (429 included), takes back the
+      // previous car's specs rather than leaving them on the wrong one.
       if (!trimmedMake || !trimmedModel || !year) {
-        setSpecSuggestions({})
+        applySpecs(NO_SPECS)
         return
       }
 
@@ -147,22 +153,16 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           body: JSON.stringify({ make: trimmedMake, model: trimmedModel, variant, trim, year: Number(year) }),
           signal: controller.signal,
         })
-        // A refused or failed request (429 included) clears the chips, so
-        // suggestions for the previous variant or trim never linger.
-        if (!res.ok) {
-          setSpecSuggestions({})
-          return
-        }
+        const data = res.ok ? await res.json() : {}
+        if (controller.signal.aborted) return
 
-        const data = (await res.json()) as SpecSuggestions
-        setSpecSuggestions({
-          body_type: suggestionInOptions(BODY_TYPES, data.body_type),
-          drivetrain: suggestionInOptions(DRIVETRAINS, data.drivetrain),
-          engine_layout: suggestionInOptions(ENGINE_LAYOUTS, data.engine_layout),
+        applySpecs({
+          body_type: specInOptions(BODY_TYPES, data.body_type),
+          drivetrain: specInOptions(DRIVETRAINS, data.drivetrain),
+          engine_layout: specInOptions(ENGINE_LAYOUTS, data.engine_layout),
         })
       } catch {
-        // Aborted, offline, or a malformed body — leave whatever chips are
-        // already on screen and never surface this to the admin.
+        if (!controller.signal.aborted) applySpecs(NO_SPECS)
       }
     }, SUGGEST_DEBOUNCE_MS)
 
@@ -211,10 +211,18 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           fill(setTrim, scan.trim)
           fill(setYear, scan.year)
           fill(setBodyType, scan.body_type)
+          // A badge in the photos beats the lookup's most likely answer.
+          const guess = lookedUpSpecs.current.drivetrain
+          if (scan.drivetrain) {
+            const seen = scan.drivetrain
+            lookedUpSpecs.current = { ...lookedUpSpecs.current, drivetrain: '' }
+            setDrivetrain((current) => (!current || current === guess ? seen : current))
+          }
         }
         fill(setExteriorColour, scan.exterior_colour)
         fill(setInteriorColour, scan.interior_colour)
         fill(setMileage, scan.mileage_km)
+        fill(setKeyFeatures, scan.key_features)
 
         setScanStatus(Object.values(scan).some((value) => value != null) ? 'filled' : 'failed')
       } catch {
@@ -242,7 +250,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
     const form = new FormData(e.currentTarget)
     const askingPrice = Number(form.get('asking_price_ngn'))
     const costPriceRaw = form.get('cost_price_ngn')
-    const keyFeaturesRaw = String(form.get('key_features') ?? '')
 
     if (!supplierId) {
       setError('Select or create a supplier')
@@ -310,8 +317,8 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           drivetrain: parsed.data.drivetrain,
           condition: parsed.data.condition,
           description: (form.get('description') as string) || null,
-          key_features: keyFeaturesRaw
-            ? keyFeaturesRaw.split(',').map((s) => s.trim()).filter(Boolean)
+          key_features: keyFeatures.trim()
+            ? keyFeatures.split(',').map((s) => s.trim()).filter(Boolean)
             : undefined,
           location_area: (form.get('location_area') as string) || null,
           state: parsed.data.state,
@@ -340,12 +347,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
     }
   }
 
-  const suggestions = [
-    { label: 'Body', value: specSuggestions.body_type ?? null, current: bodyType, onAccept: setBodyType },
-    { label: 'Drivetrain', value: specSuggestions.drivetrain ?? null, current: drivetrain, onAccept: setDrivetrain },
-    { label: 'Engine', value: specSuggestions.engine_layout ?? null, current: engineLayout, onAccept: setEngineLayout },
-  ].filter((s) => s.value)
-
   return (
     <form onSubmit={handleSubmit} data-lock-overscroll className="md:max-w-2xl">
       {/* Phone: a glass top bar. From md up the admin header is the top. */}
@@ -369,19 +370,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
         <p role="status" className="px-1 font-body text-[15px] text-text-muted empty:hidden">
           {scanStatus && SCAN_MESSAGES[scanStatus]}
         </p>
-
-        {suggestions.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="px-1 font-body text-[13px] font-semibold uppercase tracking-[0.06em] text-text-muted">
-              Suggestions
-            </h2>
-            <div className="-my-0.5 flex flex-wrap gap-x-2">
-              {suggestions.map((s) => (
-                <SuggestionChip key={s.label} label={s.label} value={s.value} current={s.current} onAccept={s.onAccept} />
-              ))}
-            </div>
-          </section>
-        )}
 
         <RowGroup title="Car">
           <MakeModelFields
@@ -496,6 +484,8 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           <StackedRow label="Key features">
             <input
               name="key_features"
+              value={keyFeatures}
+              onChange={(e) => setKeyFeatures(e.target.value)}
               placeholder="Reverse camera, Leather seats, Sunroof"
               className={stackedControlClass}
             />

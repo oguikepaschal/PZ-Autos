@@ -23,9 +23,9 @@ Reply with a single JSON object with exactly these keys, each holding one of the
 - "body_type": ${BODY_TYPES.join(', ')}
 
 Rules:
-- Use the variant and trim when given. Return null for a field whenever the answer genuinely varies across the variants, trims or engine options that were not specified, or when you do not recognise the make/model. A null is a correct, useful answer — the admin fills that field in themselves.
-- Never guess to avoid returning null. A wrong value costs the dealer more than a blank one, because it looks authoritative.
-- engine_layout describes the cylinder or motor layout of the most common configuration for that model year. Use "Electric" for battery-electric vehicles.`
+- Use the variant and trim when given. Where the answer still varies, return the most common configuration for that model year. Most of these cars were first sold in the United States. The dealer checks every answer.
+- Return null only when you do not recognise the make and model, or when no configuration is clearly the most common.
+- engine_layout describes the cylinder or motor layout. Use "Electric" for battery-electric vehicles.`
 
 // Suggestions are a convenience layered on top of manual entry, never a
 // dependency of it: every failure path here returns {} so the form shows no
