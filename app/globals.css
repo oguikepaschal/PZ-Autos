@@ -245,6 +245,18 @@ button,
   -webkit-user-select: none;
 }
 
+/* Tailwind 4 leaves buttons and other controls with the arrow cursor. One
+   rule gives every enabled one the hand pointer; in the base layer so a
+   cursor utility (cursor-zoom-in, disabled:cursor-not-allowed) still wins. */
+@layer base {
+  button:not(:disabled),
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"]):not(:disabled),
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)) {
+    cursor: pointer;
+  }
+}
+
 /* currentColor keeps the ring visible on both the white base and ink
    surfaces without a per-component override. In the base layer so an
    outline utility (outline-none on a text field) can override it. */

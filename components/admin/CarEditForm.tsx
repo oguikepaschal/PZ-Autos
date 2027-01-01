@@ -368,7 +368,7 @@ export function CarEditForm({
                     onChange={() => setStatus(value)}
                     className="peer sr-only"
                   />
-                  <span className="flex h-11 cursor-pointer items-center justify-center rounded-[11px] font-body text-sm font-medium text-ink transition-colors duration-200 peer-checked:bg-segment peer-checked:font-bold peer-checked:shadow-[0_1px_3px_rgba(0,0,0,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-ink">
+                  <span className="flex h-11 items-center justify-center rounded-[11px] font-body text-sm font-medium text-ink transition-colors duration-200 peer-checked:bg-segment peer-checked:font-bold peer-checked:shadow-[0_1px_3px_rgba(0,0,0,0.12)] peer-focus-visible:outline-2 peer-focus-visible:outline-ink">
                     {label}
                   </span>
                 </label>
