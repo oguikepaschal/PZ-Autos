@@ -1,15 +1,15 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowUpDown, Car, Check, ListChecks, MoreHorizontal, Search, Star, UserRound } from 'lucide-react'
+import { ArrowUpDown, Car, Check, ListChecks, MoreHorizontal, Search as SearchIcon, Star, UserRound } from 'lucide-react'
 import { CarRowActions } from '@/components/admin/CarRowActions'
 import { ActionSheet, sheetRowClass } from '@/components/admin/ActionSheet'
 import { StaleIndicator } from '@/components/admin/StaleIndicator'
 import { SignOutButton } from '@/components/admin/SignOutButton'
 import { Wordmark } from '@/components/theme/Logo'
-import { formatNGN, getFreshnessTier } from '@/lib/formatters'
+import { formatNGN } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 
 export interface InventoryRow {
@@ -30,9 +30,9 @@ export interface InventoryRow {
   featuredIndex: number
 }
 
-type Filter = 'all' | 'stale' | 'critical'
+export type InventoryFilter = 'all' | 'stale' | 'critical'
 
-const FILTERS: { id: Filter; label: string }[] = [
+const FILTERS: { id: InventoryFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'stale', label: 'Needs re-check' },
   { id: 'critical', label: 'Overdue' },
@@ -63,8 +63,20 @@ export interface Selection {
   set: (ids: string[]) => void
 }
 
+// Search and verification filter, held by Inventory for the same reason.
+export interface Search {
+  query: string
+  setQuery: (query: string) => void
+  filter: InventoryFilter
+  setFilter: (filter: InventoryFilter) => void
+  counts: Record<InventoryFilter, number>
+}
+
 export interface InventoryLayoutProps {
+  // Every car in the inventory, and the ones the search and filter leave.
   rows: InventoryRow[]
+  visible: InventoryRow[]
+  search: Search
   featuredCount: number
   summary: string
   notice: React.ReactNode
@@ -74,10 +86,11 @@ export interface InventoryLayoutProps {
 }
 
 // The phone inventory: large title, search, verification filters and one card
-// per car. The data is already loaded for the page, so search and filters run
-// on the client with no round trip.
+// per car.
 export function InventoryList({
   rows,
+  visible,
+  search,
   featuredCount,
   summary,
   notice,
@@ -85,8 +98,6 @@ export function InventoryList({
   selection,
   onStartSelecting,
 }: InventoryLayoutProps) {
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
   // Display order only: featuredIndex comes from the server's featured_order
   // sequence, so Featured #n and the reorder arrows don't change with it.
   const [sort, setSort] = useState<Sort>('newest')
@@ -97,25 +108,8 @@ export function InventoryList({
   const [sheetOpen, setSheetOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
 
-  const tiers = useMemo(
-    () => new Map(rows.map((row) => [row.car.id, getFreshnessTier(row.car.last_verified_at)])),
-    [rows]
-  )
-  const counts = {
-    all: rows.length,
-    stale: rows.filter((row) => tiers.get(row.car.id) === 'stale').length,
-    critical: rows.filter((row) => tiers.get(row.car.id) === 'critical').length,
-  }
-
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const activeSort = SORTS.find((s) => s.id === sort)!
-  const visible = rows
-    .filter(
-      (row) =>
-        (filter === 'all' || tiers.get(row.car.id) === filter) &&
-        terms.every((term) => row.title.toLowerCase().includes(term))
-    )
-    .sort(activeSort.compare)
+  const sorted = [...visible].sort(activeSort.compare)
   const sheetRow = rows.find((row) => row.car.id === sheetCarId)
 
   return (
@@ -154,20 +148,12 @@ export function InventoryList({
 
       {notice}
 
-      <div className="flex gap-2">
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-fill px-3 text-text-muted transition-colors duration-200 ease-out focus-within:bg-signal-red/10 motion-reduce:transition-none">
-          <Search size={18} strokeWidth={1.8} aria-hidden="true" />
-          <span className="sr-only">Search inventory</span>
-          <input
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search make, model or year"
-            className="min-h-0 min-w-0 flex-1 appearance-none bg-transparent font-body text-ink outline-none placeholder:text-text-muted"
-          />
-        </label>
+      {/* Keeps scrolled cards from showing behind the status bar above the
+          stuck search row. */}
+      <div aria-hidden="true" className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-bg-base" />
+
+      <div className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 -my-2 flex gap-2 bg-bg-base px-4 py-2">
+        <SearchField search={search} className="flex-1 rounded-xl px-3" />
         <button
           type="button"
           aria-label={`Sort: ${activeSort.label}`}
@@ -179,44 +165,17 @@ export function InventoryList({
         </button>
       </div>
 
-      <div role="group" aria-label="Filter by verification" className="-my-1 flex gap-2 overflow-x-auto scrollbar-hide">
-        {FILTERS.map(({ id, label }) => {
-          const on = filter === id
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setFilter(id)}
-              className="flex h-11 shrink-0 items-center"
-            >
-              <span
-                className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-full px-3.5 font-body text-sm font-semibold transition-colors',
-                  on ? 'bg-ink text-ink-inverse' : 'bg-fill text-ink'
-                )}
-              >
-                {label}
-                {/* Tiers are recomputed on the client and can cross a 14- or 30-day
-                    boundary between the server render and hydration. */}
-                <span suppressHydrationWarning className="font-medium opacity-70 tabular-nums">
-                  {counts[id]}
-                </span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
+      <FilterChips search={search} className="-my-1 overflow-x-auto scrollbar-hide" />
 
-      {selection && visible.length > 0 && (
+      {selection && sorted.length > 0 && (
         <label className="flex min-h-11 items-center gap-3 px-3 font-body text-[15px] font-semibold">
-          <SelectAllCheckbox ids={visible.map((row) => row.car.id)} selection={selection} className="size-6" />
+          <SelectAllCheckbox ids={sorted.map((row) => row.car.id)} selection={selection} className="size-6" />
           Select all shown
         </label>
       )}
 
       <ul className="flex flex-col gap-3">
-        {visible.map((row) =>
+        {sorted.map((row) =>
           selection ? (
             <li key={row.car.id}>
               <label className="flex items-center gap-3 rounded-[20px] bg-surface p-3">
@@ -265,7 +224,7 @@ export function InventoryList({
             </li>
           )
         )}
-        {visible.length === 0 && (
+        {sorted.length === 0 && (
           <li className="rounded-[20px] bg-surface px-4 py-8 text-center font-body text-text-muted">
             {rows.length === 0 ? emptyMessage : 'No cars match.'}
           </li>
@@ -354,6 +313,63 @@ function CardInfo({ row, showVerified }: { row: InventoryRow; showVerified?: boo
         {showVerified && <StaleIndicator lastVerifiedAt={row.car.last_verified_at} />}
       </span>
     </>
+  )
+}
+
+// The search box of both layouts; each sets its own width and shape.
+export function SearchField({ search, className }: { search: Search; className?: string }) {
+  return (
+    <label
+      className={cn(
+        'flex h-11 min-w-0 items-center gap-2 bg-fill text-text-muted transition-colors duration-200 ease-out focus-within:bg-signal-red/10 motion-reduce:transition-none',
+        className
+      )}
+    >
+      <SearchIcon size={18} strokeWidth={1.8} aria-hidden="true" />
+      <span className="sr-only">Search inventory</span>
+      <input
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        value={search.query}
+        onChange={(e) => search.setQuery(e.target.value)}
+        placeholder="Search car or supplier"
+        className="min-h-0 min-w-0 flex-1 appearance-none bg-transparent font-body text-ink outline-none placeholder:text-text-muted"
+      />
+    </label>
+  )
+}
+
+export function FilterChips({ search, className }: { search: Search; className?: string }) {
+  return (
+    <div role="group" aria-label="Filter by verification" className={cn('flex gap-2', className)}>
+      {FILTERS.map(({ id, label }) => {
+        const on = search.filter === id
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => search.setFilter(id)}
+            className="flex h-11 shrink-0 items-center"
+          >
+            <span
+              className={cn(
+                'flex h-9 items-center gap-1.5 rounded-full px-3.5 font-body text-sm font-semibold transition-colors',
+                on ? 'bg-ink text-ink-inverse' : 'bg-fill text-ink'
+              )}
+            >
+              {label}
+              {/* Tiers are recomputed on the client and can cross a 14- or 30-day
+                  boundary between the server render and hydration. */}
+              <span suppressHydrationWarning className="font-medium opacity-70 tabular-nums">
+                {search.counts[id]}
+              </span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
