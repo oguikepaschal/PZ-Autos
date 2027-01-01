@@ -299,7 +299,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
             : undefined,
           location_area: (form.get('location_area') as string) || null,
           state: parsed.data.state,
-          vin: (form.get('vin') as string) || null,
           registration_plate: (form.get('registration_plate') as string) || null,
           cost_price_ngn: costPriceRaw ? Number(costPriceRaw) : null,
           asking_price_ngn: askingPrice,
@@ -505,9 +504,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           />
           <Row label="Cost price">
             <input name="cost_price_ngn" type="number" inputMode="numeric" min={0} placeholder="₦ amount" className={rowControlClass} />
-          </Row>
-          <Row label="VIN">
-            <input name="vin" autoCapitalize="characters" autoCorrect="off" className={rowControlClass} />
           </Row>
           <Row label="Plate">
             <input name="registration_plate" autoCapitalize="characters" autoCorrect="off" placeholder="Optional" className={rowControlClass} />

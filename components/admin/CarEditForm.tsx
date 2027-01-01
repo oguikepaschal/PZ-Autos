@@ -229,7 +229,6 @@ export function CarEditForm({
         key_features: keyFeatures.length > 0 ? keyFeatures : null,
         location_area: (form.get('location_area') as string) || null,
         state: parsed.data.state,
-        vin: (form.get('vin') as string) || null,
         registration_plate: (form.get('registration_plate') as string) || null,
         cost_price_ngn: form.get('cost_price_ngn') ? Number(form.get('cost_price_ngn')) : null,
         asking_price_ngn: Number(form.get('asking_price_ngn')),
@@ -593,9 +592,6 @@ export function CarEditForm({
                 placeholder="₦ amount"
                 className={rowControlClass}
               />
-            </Row>
-            <Row label="VIN">
-              <input name="vin" defaultValue={car.vin ?? ''} autoCapitalize="characters" autoCorrect="off" className={rowControlClass} />
             </Row>
             <Row label="Plate">
               <input
