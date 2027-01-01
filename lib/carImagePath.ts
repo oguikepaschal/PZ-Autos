@@ -1,5 +1,5 @@
 // Car photos live at `<folder>/<file>.jpg|jpeg`, both halves UUIDs. Older
-// listings use a `car-<uuid>` folder. Image routes and the colour-suggestion
+// listings use a `car-<uuid>` folder. Image routes and the photo-scan
 // API turn a caller-supplied path into a Storage lookup, so it is checked
 // against exactly this shape and refused otherwise — never sanitised.
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'

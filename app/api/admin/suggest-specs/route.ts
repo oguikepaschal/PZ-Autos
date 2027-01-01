@@ -1,23 +1,26 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import { refuseUnlessAdmin } from '@/lib/adminApiGuard'
 import { BODY_TYPES, CURRENT_YEAR, DRIVETRAINS, ENGINE_LAYOUTS, MIN_YEAR } from '@/lib/carOptions'
+import { askDeepSeek } from '@/lib/deepseek'
 
-// The enums are built straight from lib/carOptions, so the API itself refuses
-// to emit a value the form couldn't select. That's the primary guard against
-// an out-of-list suggestion — CarForm re-checks with includes() as a second
-// line, but nothing here relies on parsing prose or matching loosely.
+// The enums are built straight from lib/carOptions, so a value the form
+// couldn't select becomes null here without costing the other fields. CarForm
+// re-checks with includes() as a second line.
 const SuggestedSpecs = z.object({
-  engine_layout: z.enum(ENGINE_LAYOUTS).nullable(),
-  drivetrain: z.enum(DRIVETRAINS).nullable(),
-  body_type: z.enum(BODY_TYPES).nullable(),
+  engine_layout: z.enum(ENGINE_LAYOUTS).nullable().catch(null),
+  drivetrain: z.enum(DRIVETRAINS).nullable().catch(null),
+  body_type: z.enum(BODY_TYPES).nullable().catch(null),
 })
 
 const SYSTEM_PROMPT = `You identify likely factory specifications for used cars listed by a Nigerian dealer.
 
 Given a make, model and year, and optionally a variant (e.g. "350") and trim (e.g. "XSE"), return the single most likely value for each field for that exact car.
+
+Reply with a single JSON object with exactly these keys, each holding one of the listed values or null:
+- "engine_layout": ${ENGINE_LAYOUTS.join(', ')}
+- "drivetrain": ${DRIVETRAINS.join(', ')}
+- "body_type": ${BODY_TYPES.join(', ')}
 
 Rules:
 - Use the variant and trim when given. Return null for a field whenever the answer genuinely varies across the variants, trims or engine options that were not specified, or when you do not recognise the make/model. A null is a correct, useful answer — the admin fills that field in themselves.
@@ -66,30 +69,19 @@ export async function POST(request: NextRequest) {
     `Year: ${parsedYear}`,
   ].filter(Boolean)
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!process.env.DEEPSEEK_API_KEY) {
     return NextResponse.json({})
   }
 
   try {
-    const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 })
-
-    const response = await client.messages.parse({
-      model: 'claude-opus-5',
-      max_tokens: 1024,
+    const specs = await askDeepSeek({
       system: SYSTEM_PROMPT,
-      output_config: {
-        effort: 'low',
-        format: zodOutputFormat(SuggestedSpecs),
-      },
-      messages: [
-        {
-          role: 'user',
-          content: details.join('\n'),
-        },
-      ],
+      content: details.join('\n'),
+      schema: SuggestedSpecs,
+      timeoutMs: TIMEOUT_MS,
     })
 
-    return NextResponse.json(response.parsed_output ?? {})
+    return NextResponse.json(specs)
   } catch (error) {
     console.error('Spec suggestion failed:', error)
     return NextResponse.json({})

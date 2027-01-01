@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CUSTOM_SUPPLIER, SupplierPicker, createOneOffSupplier } from './SupplierPicker'
@@ -41,6 +41,7 @@ import {
   getYearOptions,
 } from '@/lib/carOptions'
 import type { Supplier } from '@/lib/supabase/types'
+import type { PhotoScanResult } from '@/app/api/admin/scan-photos/route'
 
 interface CarFormProps {
   suppliers: Pick<Supplier, 'id' | 'name' | 'supplier_type'>[]
@@ -56,13 +57,10 @@ const NO_SAVED_PATHS: ReadonlySet<string> = new Set()
 // looking at the field.
 const SUGGEST_DEBOUNCE_MS = 500
 
-// Enough of the car to cover both the body and the cabin without paying for
-// every photo in a twenty-shot upload.
-const COLOUR_SUGGESTION_PHOTOS = 3
-
-interface ColourSuggestions {
-  exterior_colour?: string | null
-  interior_colour?: string | null
+const SCAN_MESSAGES = {
+  scanning: 'Reading your photos…',
+  filled: 'Filled in from your photos. Check every detail before you post.',
+  failed: 'Could not read the car from these photos. Fill in the details below.',
 }
 
 interface SpecSuggestions {
@@ -103,25 +101,26 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
   const [engineLayout, setEngineLayout] = useState<string>(DEFAULT_ENGINE_LAYOUT)
   const [condition, setCondition] = useState<string>(DEFAULT_CONDITION)
   const [state, setState] = useState('')
-  // Controlled like every other suggestible field. These two were read out of
-  // FormData at submit time, which is fine for typing but leaves nothing for a
-  // suggestion to write into. Empty string still submits as null, exactly as
-  // the FormData read did.
+  // Controlled so the photo scan can write into them. Empty submits as null.
+  const [mileage, setMileage] = useState('')
   const [exteriorColour, setExteriorColour] = useState('')
   const [interiorColour, setInteriorColour] = useState('')
   // Which bottom-bar button is saving, for its label.
   const [submitIntent, setSubmitIntent] = useState<'draft' | 'available' | null>(null)
 
   const [specSuggestions, setSpecSuggestions] = useState<SpecSuggestions>({})
-  const [colourSuggestions, setColourSuggestions] = useState<ColourSuggestions>({})
+  const [scanStatus, setScanStatus] = useState<keyof typeof SCAN_MESSAGES | null>(null)
 
-  // Keyed on the paths themselves rather than the `images` array so that
-  // setting a cover photo or reordering — which rebuilds the array without
-  // changing which cars are pictured — doesn't fire another vision call.
-  const colourPhotoKey = images
-    .slice(0, COLOUR_SUGGESTION_PHOTOS)
-    .map((image) => image.storagePath)
-    .join(',')
+  // Keyed on the paths rather than the `images` array, so choosing a cover
+  // photo doesn't fire another scan.
+  const photoKey = images.map((image) => image.storagePath).join(',')
+
+  // What the make and model hold when a scan comes back, which may differ from
+  // when it was sent.
+  const typedCar = useRef({ make, model })
+  useEffect(() => {
+    typedCar.current = { make, model }
+  }, [make, model])
 
   // Asks for likely specs once Make, Model and Year are all present. Nothing
   // here writes to a field — it only populates the chips, so an in-flight or
@@ -173,36 +172,53 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
     }
   }, [make, model, variant, trim, year])
 
-  // Runs once an upload has settled — ImageUploader only calls onChange after
-  // every file in the batch has finished uploading, so by the time this key
-  // changes the photos are readable at their public URLs. Same shape as the
-  // spec effect above, and the same guarantee: chips only, never a write.
+  // Scans the photos once an upload has settled (ImageUploader only calls
+  // onChange after the whole batch) and fills the fields that are still empty.
+  // Anything already in a field is left alone.
   useEffect(() => {
-    const storagePaths = colourPhotoKey ? colourPhotoKey.split(',') : []
+    const storagePaths = photoKey ? photoKey.split(',') : []
     const controller = new AbortController()
 
     const timer = setTimeout(async () => {
       if (storagePaths.length === 0) {
-        setColourSuggestions({})
+        setScanStatus(null)
         return
       }
 
+      setScanStatus('scanning')
       try {
-        const res = await fetch('/api/admin/suggest-colours', {
+        const res = await fetch('/api/admin/scan-photos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ storagePaths }),
           signal: controller.signal,
         })
-        if (!res.ok) return
+        const scan: Partial<PhotoScanResult> = res.ok ? await res.json() : {}
+        if (controller.signal.aborted) return
 
-        const data = (await res.json()) as ColourSuggestions
-        setColourSuggestions({
-          exterior_colour: typeof data.exterior_colour === 'string' ? data.exterior_colour : null,
-          interior_colour: typeof data.interior_colour === 'string' ? data.interior_colour : null,
-        })
+        const fill = (set: (update: (current: string) => string) => void, value?: string | number | null) => {
+          if (value != null) set((current) => current || String(value))
+        }
+
+        // If the admin has already typed a different car, the scan's other
+        // details would describe the wrong one.
+        const agrees = (typed: string, scanned?: string | null) =>
+          !typed.trim() || typed.trim().toLowerCase() === scanned?.toLowerCase()
+        if (agrees(typedCar.current.make, scan.make) && agrees(typedCar.current.model, scan.model)) {
+          fill(setMake, scan.make)
+          fill(setModel, scan.model)
+          fill(setVariant, scan.variant)
+          fill(setTrim, scan.trim)
+          fill(setYear, scan.year)
+          fill(setBodyType, scan.body_type)
+        }
+        fill(setExteriorColour, scan.exterior_colour)
+        fill(setInteriorColour, scan.interior_colour)
+        fill(setMileage, scan.mileage_km)
+
+        setScanStatus(Object.values(scan).some((value) => value != null) ? 'filled' : 'failed')
       } catch {
-        // Same as above — a failed or aborted call simply means no chip.
+        if (!controller.signal.aborted) setScanStatus('failed')
       }
     }, SUGGEST_DEBOUNCE_MS)
 
@@ -210,7 +226,7 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [colourPhotoKey])
+  }, [photoKey])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -287,7 +303,7 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
           body_type: parsed.data.body_type,
           transmission: parsed.data.transmission,
           fuel_type: parsed.data.fuel_type,
-          mileage_km: form.get('mileage_km') ? Number(form.get('mileage_km')) : null,
+          mileage_km: mileage ? Number(mileage) : null,
           exterior_colour: exteriorColour.trim() || null,
           interior_colour: interiorColour.trim() || null,
           engine_layout: parsed.data.engine_layout,
@@ -329,18 +345,6 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
     { label: 'Body', value: specSuggestions.body_type ?? null, current: bodyType, onAccept: setBodyType },
     { label: 'Drivetrain', value: specSuggestions.drivetrain ?? null, current: drivetrain, onAccept: setDrivetrain },
     { label: 'Engine', value: specSuggestions.engine_layout ?? null, current: engineLayout, onAccept: setEngineLayout },
-    {
-      label: 'Exterior',
-      value: colourSuggestions.exterior_colour ?? null,
-      current: exteriorColour,
-      onAccept: setExteriorColour,
-    },
-    {
-      label: 'Interior',
-      value: colourSuggestions.interior_colour ?? null,
-      current: interiorColour,
-      onAccept: setInteriorColour,
-    },
   ].filter((s) => s.value)
 
   return (
@@ -362,6 +366,10 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
         <h1 className="hidden font-display text-2xl font-extrabold tracking-display text-ink md:block">Add a car</h1>
 
         <ImageUploader folderId={folderId} images={images} savedPaths={NO_SAVED_PATHS} onChange={setImages} />
+
+        <p role="status" className="px-1 font-body text-[15px] text-text-muted empty:hidden">
+          {scanStatus && SCAN_MESSAGES[scanStatus]}
+        </p>
 
         {suggestions.length > 0 && (
           <section className="flex flex-col gap-2">
@@ -433,7 +441,16 @@ export function CarForm({ suppliers: initialSuppliers }: CarFormProps) {
             <ConstrainedSelect name="fuel_type" options={FUEL_TYPES} value={fuelType} onChange={setFuelType} placeholder="Select" />
           </SelectRow>
           <Row label="Mileage">
-            <input name="mileage_km" type="number" inputMode="numeric" min={0} placeholder="km" className={rowControlClass} />
+            <input
+              name="mileage_km"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="km"
+              value={mileage}
+              onChange={(e) => setMileage(e.target.value)}
+              className={rowControlClass}
+            />
           </Row>
           <Row label="Exterior">
             <input

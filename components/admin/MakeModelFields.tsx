@@ -1,6 +1,5 @@
 'use client'
 
-import { useRef } from 'react'
 import { Combobox } from './Combobox'
 import { Row, rowControlClass } from './FormRows'
 import { CAR_MAKES, CAR_MAKES_WITH_MODELS } from '@/lib/carOptions'
@@ -18,9 +17,9 @@ interface MakeModelFieldsProps {
 
 // Model suggestions are scoped to the selected Make; an unrecognised Make
 // (broker-sourced inventory isn't limited to CAR_MAKES) just falls back to
-// no suggestions, and Model stays free entry either way. Model isn't cleared
-// on a Make change the user didn't just make (e.g. loading an existing
-// car's saved make/model) — only once Make actually changes after mount.
+// no suggestions, and Model stays free entry either way. Model is
+// cleared only when the user changes Make here, never when the photo scan or
+// a saved car fills both in.
 // Variant and Trim are optional plain text with no suggestions.
 export function MakeModelFields({
   make,
@@ -32,14 +31,12 @@ export function MakeModelFields({
   onVariantChange,
   onTrimChange,
 }: MakeModelFieldsProps) {
-  const previousMake = useRef(make)
   const modelOptions = CAR_MAKES_WITH_MODELS[make] ?? []
 
   function handleMakeChange(nextMake: string) {
-    if (nextMake !== previousMake.current) {
+    if (nextMake !== make) {
       onModelChange('')
     }
-    previousMake.current = nextMake
     onMakeChange(nextMake)
   }
 
