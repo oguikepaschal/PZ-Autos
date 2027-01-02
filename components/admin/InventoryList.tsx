@@ -99,7 +99,7 @@ export function InventoryList({
   onStartSelecting,
 }: InventoryLayoutProps) {
   // Display order only: featuredIndex comes from the server's featured_order
-  // sequence, so Featured #n and the reorder arrows don't change with it.
+  // sequence, so Featured #n and the position dropdown don't change with it.
   const [sort, setSort] = useState<Sort>('newest')
   const [sortOpen, setSortOpen] = useState(false)
   // The id outlives the open flag so the sheet keeps its content while it

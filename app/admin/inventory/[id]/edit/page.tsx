@@ -27,7 +27,7 @@ export default async function EditCarPage({ params }: PageProps) {
       .select('id, name, supplier_type')
       .or(`is_active.eq.true,id.eq.${car.supplier_id}`)
       .order('name'),
-    // The home page order, for this car's position and the arrows' ends.
+    // The home page order, for this car's position and how many places there are.
     supabase.from('cars').select('id').eq('is_featured', true).order('featured_order', { ascending: true }),
   ])
 

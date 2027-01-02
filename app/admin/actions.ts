@@ -26,50 +26,35 @@ export async function setCarFeatured(carId: string, featured: boolean): Promise<
   return { ok: true }
 }
 
-// Arrow-button reordering: swap the given car with its neighbour in the
-// current featured_order sequence, then push the whole sequence through
-// reorder_featured. Two DB round trips (read current order, then rewrite
-// it) rather than a single clever UPDATE — this list is at most 6 rows, so
-// the simplicity is worth more than the extra round trip.
-async function swapFeatured(carId: string, direction: 'up' | 'down'): Promise<ActionResult> {
+// Moves a featured car to the chosen place (1 is first) and shifts the others
+// along, keeping their order. Reads the current sequence, then pushes the whole
+// new one through reorder_featured; the list is at most a handful of rows.
+export async function setFeaturedPosition(carId: string, position: number): Promise<ActionResult> {
   const supabase = await createClient()
 
   const { data: featured, error } = await supabase
     .from('cars')
-    .select('id, featured_order')
+    .select('id')
     .eq('is_featured', true)
     .order('featured_order', { ascending: true })
 
-  if (error) return failed('swapFeatured read', error)
-  if (!featured) return { ok: true }
+  if (error) return failed('setFeaturedPosition read', error)
 
   const ids = featured.map((c) => c.id as string)
   const index = ids.indexOf(carId)
   if (index === -1) return { ok: true }
 
-  const swapWith = direction === 'up' ? index - 1 : index + 1
-  if (swapWith < 0 || swapWith >= ids.length) return { ok: true }
-
-  const tmp = ids[index]!
-  ids[index] = ids[swapWith]!
-  ids[swapWith] = tmp
+  ids.splice(index, 1)
+  ids.splice(position - 1, 0, carId)
 
   const { error: reorderError } = await supabase.rpc('reorder_featured', {
     p_ordered_ids: ids,
   })
-  if (reorderError) return failed('swapFeatured reorder', reorderError)
+  if (reorderError) return failed('setFeaturedPosition reorder', reorderError)
 
   revalidatePath('/admin')
   revalidatePath('/')
   return { ok: true }
-}
-
-export async function moveFeaturedUp(carId: string): Promise<ActionResult> {
-  return swapFeatured(carId, 'up')
-}
-
-export async function moveFeaturedDown(carId: string): Promise<ActionResult> {
-  return swapFeatured(carId, 'down')
 }
 
 // Takes a list so the row buttons and the inventory's select mode share one
