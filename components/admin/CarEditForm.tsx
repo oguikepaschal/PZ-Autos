@@ -11,7 +11,7 @@ import { removeCarImageFiles } from '@/app/admin/actions'
 import { MakeModelFields } from './MakeModelFields'
 import { CUSTOM_SUPPLIER, SupplierPicker, createOneOffSupplier } from './SupplierPicker'
 import { ConstrainedSelect } from './ConstrainedSelect'
-import { CarRowActions, FeaturedSwitch, PositionArrows } from './CarRowActions'
+import { CarRowActions, FeaturedSwitch, PositionSelect } from './CarRowActions'
 import {
   BottomBar,
   FormAside,
@@ -408,10 +408,14 @@ export function CarEditForm({
               <FeaturedSwitch car={rowCar} label="Show on home page" />
             </div>
             {car.is_featured && (
-              <div className={`${rowClass} justify-between pr-2`}>
-                <span className="font-body text-base">Position</span>
-                <PositionArrows car={rowCar} featuredIndex={featuredIndex} featuredCount={featuredCount} />
-              </div>
+              <SelectRow label="Position">
+                <PositionSelect
+                  car={rowCar}
+                  featuredIndex={featuredIndex}
+                  featuredCount={featuredCount}
+                  className={rowSelectClass}
+                />
+              </SelectRow>
             )}
           </RowGroup>
 

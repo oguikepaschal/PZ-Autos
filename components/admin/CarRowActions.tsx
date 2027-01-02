@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronUp, ChevronDown } from 'lucide-react'
 import { StaleIndicator } from '@/components/admin/StaleIndicator'
 import { SaveStatus, useInstantSave } from '@/components/admin/useInstantSave'
 import { sheetRowClass } from '@/components/admin/ActionSheet'
@@ -11,8 +10,7 @@ import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
 import { announceCarDeleted } from '@/components/admin/CarDeletedNotice'
 import {
   setCarFeatured,
-  moveFeaturedUp,
-  moveFeaturedDown,
+  setFeaturedPosition,
   markVerified,
   updateCarStatus,
   deleteCar,
@@ -30,7 +28,7 @@ interface CarRowActionsProps {
   car: RowCar
   hasPhoto: boolean
   // Position of this car in the featured order (-1 when not featured) and the
-  // size of that order, so the reorder arrows know when they're at an end.
+  // size of that order, which is how many places the position dropdown offers.
   featuredIndex: number
   featuredCount: number
   section: 'verified' | 'featured' | 'status'
@@ -51,18 +49,22 @@ interface CarRowActionsProps {
 // confirms itself with a brief "Saved".
 const inlineLinkClass =
   'inline-flex min-h-11 items-center px-1 font-body text-sm text-text-muted hover:text-ink underline'
-const iconButtonClass =
-  'inline-flex size-11 items-center justify-center rounded-full text-ink active:bg-fill disabled:opacity-30 disabled:cursor-not-allowed'
 
 export function CarRowActions(props: CarRowActionsProps) {
   if (props.section === 'verified') return <VerifiedAction car={props.car} />
   if (props.section === 'featured') {
     if (props.car.status === 'draft') return null
     return (
-      <div className="flex items-center">
+      <div className="flex items-center gap-1.5">
         <FeaturedSwitch car={props.car} />
         {props.car.is_featured && (
-          <PositionArrows car={props.car} featuredIndex={props.featuredIndex} featuredCount={props.featuredCount} />
+          <PositionSelect
+            car={props.car}
+            featuredIndex={props.featuredIndex}
+            featuredCount={props.featuredCount}
+            label="Position"
+            className="h-11 rounded-full border border-hairline bg-surface px-3 font-body text-sm font-semibold text-ink tabular-nums disabled:opacity-60"
+          />
         )}
       </div>
     )
@@ -138,41 +140,47 @@ export function FeaturedSwitch({ car, label }: { car: RowCar; label?: string }) 
   )
 }
 
-export function PositionArrows({
+export function PositionSelect({
   car,
   featuredIndex,
   featuredCount,
+  label,
+  className,
 }: {
   car: RowCar
   featuredIndex: number
   featuredCount: number
+  label?: string
+  className: string
 }) {
   const { state, run, pending } = useInstantSave()
+  const position = featuredIndex + 1
+  // The picked place shows from the choice until the refreshed order arrives
+  // (or the save fails), like the featured switch.
+  const [picked, setPicked] = useState<{ from: number; to: number } | null>(null)
+  if (picked !== null && (picked.from !== position || state === 'error')) setPicked(null)
+
   return (
-    <div className="flex items-center gap-1">
+    <>
       <SaveStatus state={state} />
-      <button
-        type="button"
-        aria-label="Move up"
-        disabled={featuredIndex === 0 || pending}
-        onClick={() => run(() => moveFeaturedUp(car.id))}
-        className={iconButtonClass}
+      <select
+        aria-label={label}
+        value={picked?.to ?? position}
+        disabled={pending}
+        onChange={(e) => {
+          const to = Number(e.target.value)
+          setPicked({ from: position, to })
+          run(() => setFeaturedPosition(car.id, to))
+        }}
+        className={className}
       >
-        <ChevronUp size={18} strokeWidth={2.2} aria-hidden="true" />
-      </button>
-      <span className="min-w-7 text-center font-display text-base font-bold tabular-nums" aria-label={`Position ${featuredIndex + 1}`}>
-        {featuredIndex + 1}
-      </span>
-      <button
-        type="button"
-        aria-label="Move down"
-        disabled={featuredIndex === featuredCount - 1 || pending}
-        onClick={() => run(() => moveFeaturedDown(car.id))}
-        className={iconButtonClass}
-      >
-        <ChevronDown size={18} strokeWidth={2.2} aria-hidden="true" />
-      </button>
-    </div>
+        {Array.from({ length: featuredCount }, (_, i) => (
+          <option key={i} value={i + 1}>
+            {i + 1}
+          </option>
+        ))}
+      </select>
+    </>
   )
 }
 
